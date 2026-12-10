@@ -435,13 +435,13 @@ img {
 .hero-content {
   max-width: 640px;
   color: var(--white);
-  animation: heroFadeUp 0.8s ease both;
+  animation: heroFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes heroFadeUp {
   from {
-    opacity: 0;
-    transform: translateY(20px);
+    opacity: 0.92;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -1841,13 +1841,13 @@ img {
 .reveal-right,
 .reveal-scale {
   opacity: 0;
-  transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.reveal-up { transform: translateY(28px); }
-.reveal-left { transform: translateX(-32px); }
-.reveal-right { transform: translateX(32px); }
-.reveal-scale { transform: scale(0.96); }
+.reveal-up { transform: translateY(18px); }
+.reveal-left { transform: translateX(-20px); }
+.reveal-right { transform: translateX(20px); }
+.reveal-scale { transform: scale(0.97); }
 
 .is-visible {
   opacity: 1;

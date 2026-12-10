@@ -143,13 +143,26 @@ if (heroSlides.length > 0) {
   startHeroAutoplay();
 }
 
-// Scroll Reveal Animations (IntersectionObserver)
+// Scroll Reveal Animations (IntersectionObserver + early viewport trigger)
 const revealEls = document.querySelectorAll(".reveal-up, .reveal-left, .reveal-right, .reveal-scale");
+
+function revealVisibleNow() {
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  revealEls.forEach((el) => {
+    if (el.classList.contains("is-visible")) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= vh + 60) {
+      const delay = Math.min(Number(el.dataset.delay || 0), 120);
+      setTimeout(() => el.classList.add("is-visible"), delay);
+    }
+  });
+}
+
 const revealObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        const delay = Number(entry.target.dataset.delay || 0);
+        const delay = Math.min(Number(entry.target.dataset.delay || 0), 120);
         setTimeout(() => {
           entry.target.classList.add("is-visible");
         }, delay);
@@ -157,10 +170,13 @@ const revealObserver = new IntersectionObserver(
       }
     });
   },
-  { threshold: 0.14 }
+  { threshold: 0.01, rootMargin: "80px 0px 80px 0px" }
 );
 
 revealEls.forEach((el) => revealObserver.observe(el));
+window.addEventListener("scroll", revealVisibleNow, { passive: true });
+window.addEventListener("load", revealVisibleNow);
+revealVisibleNow();
 
 // Animated CountUp Stats in Snapshot Section
 const statNumbers = document.querySelectorAll(".stat-number");
