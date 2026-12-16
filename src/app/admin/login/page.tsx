@@ -7,7 +7,7 @@ import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -61,8 +61,10 @@ export default function AdminLoginPage() {
             <input
               type="text"
               required
+              autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter admin username"
               className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#72b01d]"
             />
           </div>
@@ -97,17 +99,9 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-gray-600">
-          <strong className="text-gray-800 block mb-0.5">
-            Default Demo Login:
-          </strong>
-          Username: <code className="font-mono font-bold">admin</code> &bull;
-          Password: <code className="font-mono font-bold">Krishna@2005</code>
-        </div>
-
         <Link
           href="/"
-          className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[#3f7d20] hover:underline"
+          className="mt-6 inline-flex items-center gap-1.5 text-xs font-bold text-[#3f7d20] hover:underline"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Return to Public Website</span>
