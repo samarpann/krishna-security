@@ -1,6 +1,7 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import {
   DEFAULT_SETTINGS,
   SEED_BLOGS,
@@ -20,106 +21,275 @@ import type {
   TestimonialItem,
 } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+interface SqliteStatement {
+  all(...params: unknown[]): Record<string, unknown>[];
+  get(...params: unknown[]): Record<string, unknown> | undefined;
+  run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+}
+
+interface SqliteDb {
+  exec(sql: string): void;
+  prepare(sql: string): SqliteStatement;
+}
+
+interface MemoryStore {
+  settings: SiteSettings;
+  services: ServiceItem[];
+  blogs: BlogPost[];
+  clients: ClientItem[];
+  jobs: JobOpening[];
+  enquiries: EnquiryItem[];
+  testimonials: TestimonialItem[];
+  nextIds: {
+    services: number;
+    blogs: number;
+    clients: number;
+    jobs: number;
+    enquiries: number;
+  };
+}
+
+const IS_READONLY_HOST = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+const DATA_DIR = IS_READONLY_HOST
+  ? path.join(os.tmpdir(), "krishna-security-data")
+  : path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "krishna.db");
+const JSON_PATH = path.join(DATA_DIR, "krishna-store.json");
 
 declare global {
-  var __krishnaDb: DatabaseSync | undefined;
+  var __krishnaDb: SqliteDb | null | undefined;
+  var __krishnaMemory: MemoryStore | undefined;
 }
 
-function initDatabase(): DatabaseSync {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function buildInitialStore(): MemoryStore {
+  const services: ServiceItem[] = SEED_SERVICES.map((s, idx) => ({
+    id: idx + 1,
+    slug: s.slug,
+    title: s.title,
+    shortDesc: s.shortDesc,
+    fullDesc: s.fullDesc,
+    highlights: [...s.highlights],
+    iconName: s.iconName,
+    isActive: true,
+    sortOrder: s.sortOrder,
+  }));
+
+  const blogs: BlogPost[] = SEED_BLOGS.map((b, idx) => ({
+    id: idx + 1,
+    slug: b.slug,
+    title: b.title,
+    category: b.category,
+    excerpt: b.excerpt,
+    content: b.content,
+    author: b.author,
+    imageUrl: b.imageUrl,
+    publishDate: b.publishDate,
+    readTime: b.readTime,
+    isPublished: b.isPublished,
+    createdAt: new Date().toISOString(),
+  }));
+
+  const clients: ClientItem[] = [
+    ...SEED_FEATURED_CLIENTS.map((c, idx) => ({
+      id: idx + 1,
+      name: c.name,
+      location: c.location,
+      sector: c.sector,
+      logoUrl: c.logoUrl,
+      logoBg: c.logoBg,
+      isFeatured: true,
+      sortOrder: c.sortOrder,
+    })),
+    ...SEED_DIRECTORY_CLIENTS.map((c, idx) => ({
+      id: SEED_FEATURED_CLIENTS.length + idx + 1,
+      name: c.name,
+      location: c.location,
+      sector: c.sector,
+      logoUrl: null,
+      logoBg: null,
+      isFeatured: false,
+      sortOrder: 10 + idx,
+    })),
+  ];
+
+  const jobs: JobOpening[] = SEED_JOBS.map((j, idx) => ({
+    id: idx + 1,
+    title: j.title,
+    category: j.category,
+    location: j.location,
+    shift: j.shift,
+    salaryRange: j.salaryRange,
+    interviewDate: j.interviewDate,
+    description: j.description,
+    isActive: j.isActive,
+  }));
+
+  const testimonials: TestimonialItem[] = SEED_TESTIMONIALS.map((t, idx) => ({
+    id: idx + 1,
+    author: t.author,
+    role: t.role,
+    quote: t.quote,
+    rating: t.rating,
+    isActive: true,
+  }));
+
+  return {
+    settings: { ...DEFAULT_SETTINGS },
+    services,
+    blogs,
+    clients,
+    jobs,
+    enquiries: [],
+    testimonials,
+    nextIds: {
+      services: services.length + 1,
+      blogs: blogs.length + 1,
+      clients: clients.length + 1,
+      jobs: jobs.length + 1,
+      enquiries: 1,
+    },
+  };
+}
+
+function getMemoryStore(): MemoryStore {
+  if (!globalThis.__krishnaMemory) {
+    try {
+      if (fs.existsSync(JSON_PATH)) {
+        const raw = fs.readFileSync(JSON_PATH, "utf8");
+        const parsed = JSON.parse(raw) as MemoryStore;
+        parsed.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+        globalThis.__krishnaMemory = parsed;
+        return globalThis.__krishnaMemory;
+      }
+    } catch {
+      // ignore and re-seed in memory
+    }
+    globalThis.__krishnaMemory = buildInitialStore();
+    persistMemoryStore(globalThis.__krishnaMemory);
   }
-  const db = new DatabaseSync(DB_PATH);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
-
-    CREATE TABLE IF NOT EXISTS site_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS services (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      short_desc TEXT NOT NULL,
-      full_desc TEXT NOT NULL,
-      highlights_json TEXT NOT NULL,
-      icon_name TEXT NOT NULL DEFAULT 'ShieldCheck',
-      is_active INTEGER NOT NULL DEFAULT 1,
-      sort_order INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS blogs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      excerpt TEXT NOT NULL,
-      content TEXT NOT NULL,
-      author TEXT NOT NULL,
-      image_url TEXT NOT NULL,
-      publish_date TEXT NOT NULL,
-      read_time TEXT NOT NULL,
-      is_published INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS clients (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      location TEXT NOT NULL,
-      sector TEXT NOT NULL,
-      logo_url TEXT,
-      logo_bg TEXT,
-      is_featured INTEGER NOT NULL DEFAULT 0,
-      sort_order INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS jobs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      location TEXT NOT NULL,
-      shift TEXT NOT NULL,
-      salary_range TEXT NOT NULL,
-      interview_date TEXT NOT NULL,
-      description TEXT NOT NULL,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-
-    CREATE TABLE IF NOT EXISTS enquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      type TEXT NOT NULL DEFAULT 'quote',
-      name TEXT NOT NULL,
-      phone TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      service TEXT NOT NULL DEFAULT '',
-      sector TEXT NOT NULL DEFAULT '',
-      message TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'New',
-      admin_notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS testimonials (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      author TEXT NOT NULL,
-      role TEXT NOT NULL,
-      quote TEXT NOT NULL,
-      rating INTEGER NOT NULL DEFAULT 5,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-  `);
-
-  seedIfNeeded(db);
-  return db;
+  return globalThis.__krishnaMemory;
 }
 
-function seedIfNeeded(db: DatabaseSync) {
+function persistMemoryStore(store: MemoryStore) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(JSON_PATH, JSON.stringify(store), "utf8");
+  } catch {
+    // ignore read-only error; remains live in globalThis memory
+  }
+}
+
+function tryInitSqlite(): SqliteDb | null {
+  if (globalThis.__krishnaDb !== undefined) {
+    return globalThis.__krishnaDb;
+  }
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const req = createRequire(import.meta.url);
+    const modName = "node:" + "sqlite";
+    const sqlite = req(modName) as { DatabaseSync: new (p: string) => SqliteDb };
+    const db = new sqlite.DatabaseSync(DB_PATH);
+
+    db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA busy_timeout = 5000;
+
+      CREATE TABLE IF NOT EXISTS site_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        short_desc TEXT NOT NULL,
+        full_desc TEXT NOT NULL,
+        highlights_json TEXT NOT NULL,
+        icon_name TEXT NOT NULL DEFAULT 'ShieldCheck',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS blogs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        excerpt TEXT NOT NULL,
+        content TEXT NOT NULL,
+        author TEXT NOT NULL,
+        image_url TEXT NOT NULL,
+        publish_date TEXT NOT NULL,
+        read_time TEXT NOT NULL,
+        is_published INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        location TEXT NOT NULL,
+        sector TEXT NOT NULL,
+        logo_url TEXT,
+        logo_bg TEXT,
+        is_featured INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        location TEXT NOT NULL,
+        shift TEXT NOT NULL,
+        salary_range TEXT NOT NULL,
+        interview_date TEXT NOT NULL,
+        description TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+
+      CREATE TABLE IF NOT EXISTS enquiries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL DEFAULT 'quote',
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        service TEXT NOT NULL DEFAULT '',
+        sector TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'New',
+        admin_notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS testimonials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        author TEXT NOT NULL,
+        role TEXT NOT NULL,
+        quote TEXT NOT NULL,
+        rating INTEGER NOT NULL DEFAULT 5,
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+    `);
+
+    seedSqliteIfNeeded(db);
+    globalThis.__krishnaDb = db;
+    return db;
+  } catch {
+    globalThis.__krishnaDb = null;
+    return null;
+  }
+}
+
+function seedSqliteIfNeeded(db: SqliteDb) {
   const settingsCount = db
     .prepare("SELECT COUNT(*) as c FROM site_settings")
     .get() as { c: number };
@@ -238,15 +408,11 @@ function seedIfNeeded(db: DatabaseSync) {
   }
 }
 
-export function getDb(): DatabaseSync {
-  if (!globalThis.__krishnaDb) {
-    globalThis.__krishnaDb = initDatabase();
-  }
-  return globalThis.__krishnaDb;
-}
-
 export function getSettings(): SiteSettings {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    return { ...getMemoryStore().settings };
+  }
   const rows = db.prepare("SELECT key, value FROM site_settings").all() as Array<{
     key: string;
     value: string;
@@ -257,7 +423,18 @@ export function getSettings(): SiteSettings {
 }
 
 export function updateSettings(patch: Partial<SiteSettings>): SiteSettings {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    for (const [k, v] of Object.entries(patch)) {
+      if (v !== undefined && k in DEFAULT_SETTINGS) {
+        (store.settings as unknown as Record<string, string>)[k] = String(v);
+      }
+    }
+    persistMemoryStore(store);
+    return { ...store.settings };
+  }
+
   const stmt = db.prepare(
     "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
   );
@@ -270,11 +447,17 @@ export function updateSettings(patch: Partial<SiteSettings>): SiteSettings {
 }
 
 export function getServices(activeOnly = false): ServiceItem[] {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const list = getMemoryStore().services;
+    return (activeOnly ? list.filter((s) => s.isActive) : list).sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+    );
+  }
   const sql = activeOnly
     ? "SELECT * FROM services WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
     : "SELECT * FROM services ORDER BY sort_order ASC, id ASC";
-  const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
+  const rows = db.prepare(sql).all();
   return rows.map((r) => ({
     id: Number(r.id),
     slug: String(r.slug),
@@ -289,13 +472,45 @@ export function getServices(activeOnly = false): ServiceItem[] {
 }
 
 export function upsertService(input: Partial<ServiceItem> & { title: string }) {
-  const db = getDb();
   const slug =
     input.slug?.trim() ||
     input.title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
+  const db = tryInitSqlite();
+
+  if (!db) {
+    const store = getMemoryStore();
+    if (input.id) {
+      const idx = store.services.findIndex((s) => s.id === input.id);
+      if (idx >= 0) {
+        store.services[idx] = {
+          ...store.services[idx],
+          ...input,
+          slug,
+          highlights: input.highlights ?? store.services[idx].highlights,
+        };
+      }
+      persistMemoryStore(store);
+      return input.id;
+    }
+    const id = store.nextIds.services++;
+    store.services.push({
+      id,
+      slug,
+      title: input.title,
+      shortDesc: input.shortDesc ?? "",
+      fullDesc: input.fullDesc ?? "",
+      highlights: input.highlights ?? [],
+      iconName: input.iconName ?? "ShieldCheck",
+      isActive: input.isActive !== false,
+      sortOrder: input.sortOrder ?? 10,
+    });
+    persistMemoryStore(store);
+    return id;
+  }
+
   const highlights = JSON.stringify(input.highlights ?? []);
   if (input.id) {
     db.prepare(
@@ -331,22 +546,37 @@ export function upsertService(input: Partial<ServiceItem> & { title: string }) {
 }
 
 export function deleteService(id: number) {
-  getDb().prepare("DELETE FROM services WHERE id = ?").run(id);
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    store.services = store.services.filter((s) => s.id !== id);
+    persistMemoryStore(store);
+    return;
+  }
+  db.prepare("DELETE FROM services WHERE id = ?").run(id);
 }
 
 export function getBlogs(publishedOnly = false): BlogPost[] {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const list = getMemoryStore().blogs;
+    return (publishedOnly ? list.filter((b) => b.isPublished) : [...list]).sort(
+      (a, b) => b.publishDate.localeCompare(a.publishDate) || b.id - a.id
+    );
+  }
   const sql = publishedOnly
     ? "SELECT * FROM blogs WHERE is_published = 1 ORDER BY publish_date DESC, id DESC"
     : "SELECT * FROM blogs ORDER BY publish_date DESC, id DESC";
-  const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
+  const rows = db.prepare(sql).all();
   return rows.map(mapBlogRow);
 }
 
 export function getBlogBySlug(slug: string): BlogPost | null {
-  const row = getDb()
-    .prepare("SELECT * FROM blogs WHERE slug = ?")
-    .get(slug) as Record<string, unknown> | undefined;
+  const db = tryInitSqlite();
+  if (!db) {
+    return getMemoryStore().blogs.find((b) => b.slug === slug) ?? null;
+  }
+  const row = db.prepare("SELECT * FROM blogs WHERE slug = ?").get(slug);
   return row ? mapBlogRow(row) : null;
 }
 
@@ -368,7 +598,6 @@ function mapBlogRow(r: Record<string, unknown>): BlogPost {
 }
 
 export function upsertBlog(input: Partial<BlogPost> & { title: string }) {
-  const db = getDb();
   const baseSlug =
     input.slug?.trim() ||
     input.title
@@ -376,6 +605,43 @@ export function upsertBlog(input: Partial<BlogPost> & { title: string }) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
   const publishDate = input.publishDate || new Date().toISOString().slice(0, 10);
+  const db = tryInitSqlite();
+
+  if (!db) {
+    const store = getMemoryStore();
+    if (input.id) {
+      const idx = store.blogs.findIndex((b) => b.id === input.id);
+      if (idx >= 0) {
+        store.blogs[idx] = {
+          ...store.blogs[idx],
+          ...input,
+          slug: baseSlug,
+          publishDate,
+        };
+      }
+      persistMemoryStore(store);
+      return input.id;
+    }
+    const exists = store.blogs.some((b) => b.slug === baseSlug);
+    const slug = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+    const id = store.nextIds.blogs++;
+    store.blogs.unshift({
+      id,
+      slug,
+      title: input.title,
+      category: input.category ?? "Company News",
+      excerpt: input.excerpt ?? "",
+      content: input.content ?? "",
+      author: input.author ?? "Krishna Security Desk",
+      imageUrl: input.imageUrl ?? "/images/guard-gate-team.jpg",
+      publishDate,
+      readTime: input.readTime ?? "4 min read",
+      isPublished: input.isPublished !== false,
+      createdAt: new Date().toISOString(),
+    });
+    persistMemoryStore(store);
+    return id;
+  }
 
   if (input.id) {
     db.prepare(
@@ -418,15 +684,31 @@ export function upsertBlog(input: Partial<BlogPost> & { title: string }) {
 }
 
 export function deleteBlog(id: number) {
-  getDb().prepare("DELETE FROM blogs WHERE id = ?").run(id);
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    store.blogs = store.blogs.filter((b) => b.id !== id);
+    persistMemoryStore(store);
+    return;
+  }
+  db.prepare("DELETE FROM blogs WHERE id = ?").run(id);
 }
 
 export function getClients(featuredOnly = false): ClientItem[] {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const list = getMemoryStore().clients;
+    return (featuredOnly ? list.filter((c) => c.isFeatured) : [...list]).sort(
+      (a, b) =>
+        Number(b.isFeatured) - Number(a.isFeatured) ||
+        a.sortOrder - b.sortOrder ||
+        a.id - b.id
+    );
+  }
   const sql = featuredOnly
     ? "SELECT * FROM clients WHERE is_featured = 1 ORDER BY sort_order ASC, id ASC"
     : "SELECT * FROM clients ORDER BY is_featured DESC, sort_order ASC, id ASC";
-  const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
+  const rows = db.prepare(sql).all();
   return rows.map((r) => ({
     id: Number(r.id),
     name: String(r.name),
@@ -440,7 +722,30 @@ export function getClients(featuredOnly = false): ClientItem[] {
 }
 
 export function upsertClient(input: Partial<ClientItem> & { name: string }) {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    if (input.id) {
+      const idx = store.clients.findIndex((c) => c.id === input.id);
+      if (idx >= 0) store.clients[idx] = { ...store.clients[idx], ...input };
+      persistMemoryStore(store);
+      return input.id;
+    }
+    const id = store.nextIds.clients++;
+    store.clients.push({
+      id,
+      name: input.name,
+      location: input.location ?? "Delhi NCR",
+      sector: input.sector ?? "Commercial & Corporate",
+      logoUrl: input.logoUrl ?? null,
+      logoBg: input.logoBg ?? null,
+      isFeatured: Boolean(input.isFeatured),
+      sortOrder: input.sortOrder ?? 100,
+    });
+    persistMemoryStore(store);
+    return id;
+  }
+
   if (input.id) {
     db.prepare(
       `UPDATE clients SET name=?, location=?, sector=?, logo_url=?, logo_bg=?, is_featured=?, sort_order=? WHERE id=?`
@@ -473,15 +778,28 @@ export function upsertClient(input: Partial<ClientItem> & { name: string }) {
 }
 
 export function deleteClient(id: number) {
-  getDb().prepare("DELETE FROM clients WHERE id = ?").run(id);
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    store.clients = store.clients.filter((c) => c.id !== id);
+    persistMemoryStore(store);
+    return;
+  }
+  db.prepare("DELETE FROM clients WHERE id = ?").run(id);
 }
 
 export function getJobs(activeOnly = false): JobOpening[] {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const list = getMemoryStore().jobs;
+    return (activeOnly ? list.filter((j) => j.isActive) : [...list]).sort(
+      (a, b) => a.interviewDate.localeCompare(b.interviewDate) || a.id - b.id
+    );
+  }
   const sql = activeOnly
     ? "SELECT * FROM jobs WHERE is_active = 1 ORDER BY interview_date ASC, id ASC"
     : "SELECT * FROM jobs ORDER BY interview_date ASC, id ASC";
-  const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
+  const rows = db.prepare(sql).all();
   return rows.map((r) => ({
     id: Number(r.id),
     title: String(r.title),
@@ -496,9 +814,36 @@ export function getJobs(activeOnly = false): JobOpening[] {
 }
 
 export function upsertJob(input: Partial<JobOpening> & { title: string }) {
-  const db = getDb();
   const interviewDate =
     input.interviewDate || new Date().toISOString().slice(0, 10);
+  const db = tryInitSqlite();
+
+  if (!db) {
+    const store = getMemoryStore();
+    if (input.id) {
+      const idx = store.jobs.findIndex((j) => j.id === input.id);
+      if (idx >= 0) {
+        store.jobs[idx] = { ...store.jobs[idx], ...input, interviewDate };
+      }
+      persistMemoryStore(store);
+      return input.id;
+    }
+    const id = store.nextIds.jobs++;
+    store.jobs.push({
+      id,
+      title: input.title,
+      category: input.category ?? "Security Guard",
+      location: input.location ?? "Delhi NCR",
+      shift: input.shift ?? "Day & Night Shifts",
+      salaryRange: input.salaryRange ?? "As per Delhi Govt. norms",
+      interviewDate,
+      description: input.description ?? "",
+      isActive: input.isActive !== false,
+    });
+    persistMemoryStore(store);
+    return id;
+  }
+
   if (input.id) {
     db.prepare(
       `UPDATE jobs SET title=?, category=?, location=?, shift=?, salary_range=?, interview_date=?, description=?, is_active=? WHERE id=?`
@@ -533,14 +878,26 @@ export function upsertJob(input: Partial<JobOpening> & { title: string }) {
 }
 
 export function deleteJob(id: number) {
-  getDb().prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    store.jobs = store.jobs.filter((j) => j.id !== id);
+    persistMemoryStore(store);
+    return;
+  }
+  db.prepare("DELETE FROM jobs WHERE id = ?").run(id);
 }
 
 export function getTestimonials(activeOnly = true): TestimonialItem[] {
+  const db = tryInitSqlite();
+  if (!db) {
+    const list = getMemoryStore().testimonials;
+    return activeOnly ? list.filter((t) => t.isActive) : [...list];
+  }
   const sql = activeOnly
     ? "SELECT * FROM testimonials WHERE is_active = 1 ORDER BY id ASC"
     : "SELECT * FROM testimonials ORDER BY id ASC";
-  const rows = getDb().prepare(sql).all() as Array<Record<string, unknown>>;
+  const rows = db.prepare(sql).all();
   return rows.map((r) => ({
     id: Number(r.id),
     author: String(r.author),
@@ -552,9 +909,11 @@ export function getTestimonials(activeOnly = true): TestimonialItem[] {
 }
 
 export function getEnquiries(): EnquiryItem[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM enquiries ORDER BY id DESC")
-    .all() as Array<Record<string, unknown>>;
+  const db = tryInitSqlite();
+  if (!db) {
+    return [...getMemoryStore().enquiries].sort((a, b) => b.id - a.id);
+  }
+  const rows = db.prepare("SELECT * FROM enquiries ORDER BY id DESC").all();
   return rows.map((r) => ({
     id: Number(r.id),
     type: (String(r.type) as EnquiryItem["type"]) || "quote",
@@ -579,7 +938,28 @@ export function createEnquiry(input: {
   sector?: string;
   message?: string;
 }): number {
-  const res = getDb()
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    const id = store.nextIds.enquiries++;
+    store.enquiries.unshift({
+      id,
+      type: input.type ?? "quote",
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      email: (input.email ?? "").trim(),
+      service: (input.service ?? "").trim(),
+      sector: (input.sector ?? "").trim(),
+      message: (input.message ?? "").trim(),
+      status: "New",
+      adminNotes: "",
+      createdAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+    });
+    persistMemoryStore(store);
+    return id;
+  }
+
+  const res = db
     .prepare(
       `INSERT INTO enquiries (type, name, phone, email, service, sector, message) VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
@@ -599,7 +979,17 @@ export function updateEnquiry(
   id: number,
   patch: { status?: EnquiryItem["status"]; adminNotes?: string }
 ) {
-  const db = getDb();
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    const item = store.enquiries.find((e) => e.id === id);
+    if (item) {
+      if (patch.status !== undefined) item.status = patch.status;
+      if (patch.adminNotes !== undefined) item.adminNotes = patch.adminNotes;
+      persistMemoryStore(store);
+    }
+    return;
+  }
   if (patch.status !== undefined && patch.adminNotes !== undefined) {
     db.prepare("UPDATE enquiries SET status=?, admin_notes=? WHERE id=?").run(
       patch.status,
@@ -617,5 +1007,12 @@ export function updateEnquiry(
 }
 
 export function deleteEnquiry(id: number) {
-  getDb().prepare("DELETE FROM enquiries WHERE id = ?").run(id);
+  const db = tryInitSqlite();
+  if (!db) {
+    const store = getMemoryStore();
+    store.enquiries = store.enquiries.filter((e) => e.id !== id);
+    persistMemoryStore(store);
+    return;
+  }
+  db.prepare("DELETE FROM enquiries WHERE id = ?").run(id);
 }
