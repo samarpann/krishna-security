@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -41,9 +41,11 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-[#3f7d20] text-white flex items-center justify-center">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
+          <img
+            src="/images/krishna-logo.png"
+            alt="Krishna Security Logo"
+            className="w-12 h-12 rounded-full object-contain bg-white ring-1 ring-gray-200 shrink-0"
+          />
           <div>
             <h1 className="font-heading font-extrabold text-lg text-gray-900">
               Krishna Security Admin CMS

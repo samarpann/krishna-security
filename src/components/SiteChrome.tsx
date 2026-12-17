@@ -86,22 +86,22 @@ function ShellInner({
           <div className="flex-1 flex items-center justify-end gap-7 pr-[6%] pl-4">
             <a
               href={telHref}
-              className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors font-semibold"
+              className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors font-semibold whitespace-nowrap shrink-0"
             >
-              <Phone className="w-3.5 h-3.5" />
+              <Phone className="w-3.5 h-3.5 shrink-0" />
               <span>{settings.phone}</span>
             </a>
             <a
               href={`https://${settings.website.replace(/^https?:\/\//, "")}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors"
+              className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors whitespace-nowrap shrink-0"
             >
-              <Globe className="w-3.5 h-3.5" />
+              <Globe className="w-3.5 h-3.5 shrink-0" />
               <span>{settings.website}</span>
             </a>
-            <span className="inline-flex items-center gap-1.5 text-white/90">
-              <MapPin className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-white/90 whitespace-nowrap">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>Shahdara (Delhi) &amp; Sahibabad (Ghaziabad)</span>
             </span>
           </div>
@@ -111,25 +111,11 @@ function ShellInner({
         <div className="bg-white shadow-[0_14px_25px_-18px_rgba(0,0,0,0.28)] border-b border-gray-100">
           <nav className="max-w-[1320px] mx-auto px-4 sm:px-7 h-[68px] lg:h-[76px] flex items-center justify-between gap-4">
             <Link href="/" className="flex items-center gap-2.5 shrink-0">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 shrink-0">
-                <svg viewBox="0 0 48 48" fill="none" className="w-full h-full">
-                  <path
-                    d="M24 3L6 10v13c0 11.2 7.7 21.6 18 24 10.3-2.4 18-12.8 18-24V10L24 3z"
-                    fill="#3f7d20"
-                  />
-                  <path
-                    d="M24 6.5L9.5 12.2v10.8c0 9.4 6.2 18.2 14.5 20.5 8.3-2.3 14.5-11.1 14.5-20.5V12.2L24 6.5z"
-                    stroke="#72b01d"
-                    strokeWidth="2"
-                    fill="#272932"
-                  />
-                  <path
-                    d="M18 16h12l-2 4h-8l-2-4zm6 5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm-6 13c0-2.5 2.7-4 6-4s6 1.5 6 4v2H18v-2z"
-                    fill="#ffffff"
-                  />
-                  <circle cx="24" cy="12" r="2" fill="#72b01d" />
-                </svg>
-              </div>
+              <img
+                src="/images/krishna-logo.png"
+                alt="Krishna Security and Placement Private Limited Logo"
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-contain bg-white ring-1 ring-gray-200 shadow-xs shrink-0"
+              />
               <div className="leading-tight">
                 <span className="block font-heading font-extrabold text-sm sm:text-base tracking-wide text-gray-900">
                   KRISHNA SECURITY
@@ -385,11 +371,20 @@ function ShellInner({
             <h4 className="font-heading font-bold text-base mb-4">
               PSARA &amp; Heritage
             </h4>
-            <div className="rounded-xl border border-white/15 bg-white/5 p-4 space-y-2 text-xs text-slate-300">
-              <p className="font-heading font-extrabold text-sm text-white">
-                {settings.companyName}
-              </p>
-              <p className="text-lime-400 font-semibold">{settings.tagline}</p>
+            <div className="rounded-xl border border-white/15 bg-white/5 p-4 space-y-2.5 text-xs text-slate-300">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/images/krishna-logo.png"
+                  alt="Krishna Security Logo"
+                  className="w-11 h-11 rounded-full bg-white p-0.5 object-contain shrink-0"
+                />
+                <div>
+                  <p className="font-heading font-extrabold text-sm text-white leading-snug">
+                    {settings.companyName}
+                  </p>
+                  <p className="text-lime-400 font-semibold">{settings.tagline}</p>
+                </div>
+              </div>
               <p>
                 <span className="text-slate-400">PSARA Licence:</span>{" "}
                 <strong className="text-white">{settings.psaraSerial}</strong>

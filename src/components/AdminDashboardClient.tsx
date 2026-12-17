@@ -14,7 +14,6 @@ import {
   LogOut,
   Plus,
   Save,
-  ShieldCheck,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -335,9 +334,11 @@ export function AdminDashboardClient({
       {/* Top Bar */}
       <header className="bg-[#272932] text-white px-4 sm:px-8 h-16 flex items-center justify-between shadow-md sticky top-0 z-40">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#72b01d] flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
+          <img
+            src="/images/krishna-logo.png"
+            alt="Krishna Security Logo"
+            className="w-10 h-10 rounded-full bg-white p-0.5 object-contain shrink-0"
+          />
           <div>
             <h1 className="font-heading font-extrabold text-sm sm:text-base">
               Krishna Security CMS Admin
