@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Globe,
   Lock,
+  Mail,
   MapPin,
   Menu,
   Phone,
@@ -64,7 +65,8 @@ function ShellInner({
     { href: "/contact", label: "Contact" },
   ];
 
-  const telHref = `tel:${settings.phone.replace(/[^0-9+]/g, "")}`;
+  const primaryPhone = settings.phone.split("|")[0].trim();
+  const telHref = `tel:${primaryPhone.replace(/[^0-9+]/g, "")}`;
 
   return (
     <div className="min-h-screen flex flex-col pb-16 sm:pb-0">
@@ -83,7 +85,7 @@ function ShellInner({
               {settings.tagline} &bull; PSARA: {settings.psaraSerial}
             </span>
           </div>
-          <div className="flex-1 flex items-center justify-end gap-7 pr-[6%] pl-4">
+          <div className="flex-1 flex items-center justify-end gap-6 pr-[6%] pl-4">
             <a
               href={telHref}
               className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors font-semibold whitespace-nowrap shrink-0"
@@ -92,18 +94,21 @@ function ShellInner({
               <span>{settings.phone}</span>
             </a>
             <a
+              href={`mailto:${settings.email}`}
+              className="inline-flex items-center gap-1.5 hover:text-lime-200 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span>{settings.email}</span>
+            </a>
+            <a
               href={`https://${settings.website.replace(/^https?:\/\//, "")}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 hover:text-lime-200 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 hover:text-lime-200 transition-colors whitespace-nowrap shrink-0"
             >
               <Globe className="w-3.5 h-3.5 shrink-0" />
               <span>{settings.website}</span>
             </a>
-            <span className="inline-flex items-center gap-1.5 text-white/90 whitespace-nowrap">
-              <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>Shahdara (Delhi) &amp; Sahibabad (Ghaziabad)</span>
-            </span>
           </div>
         </div>
 
@@ -333,6 +338,15 @@ function ShellInner({
                 <Phone className="w-4 h-4 text-[#72b01d] shrink-0" />
                 <a href={telHref} className="hover:text-[#72b01d]">
                   {settings.phone}
+                </a>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-[#72b01d] shrink-0" />
+                <a
+                  href={`mailto:${settings.email}`}
+                  className="hover:text-[#72b01d]"
+                >
+                  {settings.email}
                 </a>
               </li>
             </ul>

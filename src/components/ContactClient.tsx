@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Globe, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Globe, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import type { ServiceItem, SiteSettings } from "@/lib/types";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { useQuoteModal } from "./QuoteModalContext";
@@ -75,7 +75,7 @@ export function ContactClient({
             <MapPin className="w-5 h-5 text-[#72b01d] shrink-0 mt-0.5" />
             <div>
               <strong className="text-white block">
-                Registered Office (Shahdara, Delhi)
+                Head Office (Shahdara, Delhi)
               </strong>
               {settings.delhiAddress}
             </div>
@@ -84,7 +84,7 @@ export function ContactClient({
             <MapPin className="w-5 h-5 text-[#72b01d] shrink-0 mt-0.5" />
             <div>
               <strong className="text-white block">
-                Ghaziabad Office (Sahibabad)
+                Branch Office (Sahibabad, Ghaziabad)
               </strong>
               {settings.upAddress}
             </div>
@@ -92,12 +92,41 @@ export function ContactClient({
           <div className="flex items-start gap-3">
             <Phone className="w-5 h-5 text-[#72b01d] shrink-0 mt-0.5" />
             <div>
-              <strong className="text-white block">Helpline Number</strong>
+              <strong className="text-white block">Call Now (Landline &amp; Mobile)</strong>
               <a
-                href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`}
+                href={`tel:${settings.phone.split("|")[0].trim().replace(/[^0-9+]/g, "")}`}
                 className="hover:text-lime-400"
               >
                 {settings.phone}
+              </a>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-white block">WhatsApp Enquiries</strong>
+              <a
+                href={buildWhatsAppUrl(settings.whatsappNumber, {
+                  type: "quick",
+                  service: "Security Guard & Bouncer Services",
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-lime-400"
+              >
+                +{settings.whatsappNumber}
+              </a>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <Mail className="w-5 h-5 text-[#72b01d] shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-white block">Email</strong>
+              <a
+                href={`mailto:${settings.email}`}
+                className="hover:text-lime-400"
+              >
+                {settings.email}
               </a>
             </div>
           </div>

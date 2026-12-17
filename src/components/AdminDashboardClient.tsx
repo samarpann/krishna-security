@@ -617,7 +617,20 @@ export function AdminDashboardClient({
                   onChange={(e) =>
                     setSettings({ ...settings, whatsappNumber: e.target.value })
                   }
-                  placeholder="9198XXXXXXXX"
+                  placeholder="917827602788"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Official Email Address
+                </label>
+                <input
+                  type="email"
+                  value={settings.email}
+                  onChange={(e) =>
+                    setSettings({ ...settings, email: e.target.value })
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                 />
               </div>

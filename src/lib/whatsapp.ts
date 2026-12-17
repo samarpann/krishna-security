@@ -10,7 +10,7 @@ export interface WhatsAppEnquiryPayload {
 
 export function normalizeWhatsAppNumber(raw: string): string {
   const digits = raw.replace(/\D/g, "");
-  if (!digits) return "919810075311";
+  if (!digits) return "917827602788";
   return digits.length === 10 ? `91${digits}` : digits;
 }
 

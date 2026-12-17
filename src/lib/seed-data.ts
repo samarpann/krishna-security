@@ -16,17 +16,17 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   heroSubtitle:
     "Founded in 2005 by Late Sh. R. S. Tomar, Inspector, Delhi Police. Protecting offices, factories, hospitals, schools, farm houses & residential societies with police-verified guards, bouncers, PSOs, housekeeping & placement solutions.",
   tickerText:
-    "KRISHNA SECURITY & PLACEMENT PVT LTD • Since 2005 · PSARA Licensed (PSA/L/15/DL/2022/NOV/3/982) • Security Guards, Industrial, Residential, Bouncers, PSO, Housekeeping & Placement • Helpline: 011-22832904",
+    "KRISHNA SECURITY & PLACEMENT PVT LTD • Since 2005 · PSARA Licensed (PSA/L/15/DL/2022/NOV/3/982) • Security Guards, Celebrity & VIP Bouncers, PSO, Housekeeping & Placement • Call: 011-35949403 | 7827602788",
   rallyTitle: "Guard & Placement Recruitment Drive — Delhi NCR & Ghaziabad",
   rallyDate: "2026-12-28",
   rallyLocation: "D-9/A Street No. 8, Jyoti Colony, Shahdara, Delhi - 110032",
-  phone: "011-22832904",
-  whatsappNumber: "919810075311",
+  phone: "011-35949403 | 7827602788",
+  whatsappNumber: "917827602788",
   website: "www.krishnasecurity.in",
-  email: "info@krishnasecurity.in",
+  email: "krishna.security01@gmail.com",
   delhiAddress:
-    "D-9/A, Street No. 8, Jyoti Colony, Near Durga Puri Chowk, Shahdara, Delhi - 110032",
-  upAddress: "Shalimar Garden, Extn.-1, Sahibabad, Ghaziabad (U.P.) - 201005",
+    "D-9/A, Street No. 8, Jyoti Colony, Shahdara, Delhi - 110032 (Near Durga Puri Chowk)",
+  upAddress: "G-2/819, Shalimar Garden, Extn.-1, Sahibabad, Ghaziabad (U.P.) - 201005",
   statGuards: "500+",
   statClients: "90+",
   statYears: "21+",
@@ -101,14 +101,14 @@ export const SEED_SERVICES = [
     slug: "bouncer-services",
     title: "Bouncer Services",
     shortDesc:
-      "Trained, physically fit bouncers for clubs, restaurants, events, weddings and crowd control.",
+      "Trained & professional bouncers for Celebrity Security, VIP Protection, Event & Show Security & High-Profile Personal Safety.",
     fullDesc:
-      "Disciplined, physically fit bouncers trained in calm conflict de-escalation, access enforcement, and venue safety for hospitality brands, lounges, gyms, and private weddings.",
+      "Krishna Security & Placement Pvt. Ltd. provides trained, physically fit, and professional bouncers to ensure safety, protection, and peace of mind across celebrity appearances, VIP venues, events, clubs, and weddings.",
     highlights: [
+      "Celebrity Security & High-Profile Personal Safety",
+      "VIP Protection & Event / Show Security",
       "Physically fit, well-groomed personnel in sharp formal or tactical attire",
-      "Experienced with hotels, clubs, restaurants, marriage halls & VIP parties",
-      "Polite guest handling with firm boundary and crowd-control discipline",
-      "Available for daily rosters or single-evening event bookings",
+      "Trusted across Delhi & Ghaziabad for clubs, hotels, weddings & crowd control",
     ],
     iconName: "UserCheck",
     sortOrder: 5,
